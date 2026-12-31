@@ -37,10 +37,13 @@
     bannerEl.textContent = "";
   }
 
+  // Preserve the host's access query string (e.g. sharecode) on API calls.
+  const API_QUERY = location.search || "";
+
   async function api(path, options) {
     pending += 1;
     try {
-      const res = await fetch("/api" + path, Object.assign({
+      const res = await fetch("/api" + path + API_QUERY, Object.assign({
         headers: { "Content-Type": "application/json" },
       }, options || {}));
       let data = {};
