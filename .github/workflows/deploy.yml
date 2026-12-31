@@ -8,6 +8,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,12 +36,10 @@ jobs:
           kill "$SERVER_PID"
 
       - name: Trigger host auto-deploy
-        if: ${{ secrets.DEPLOY_HOOK_URL != '' }}
-        env:
-          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        if: ${{ env.DEPLOY_HOOK_URL != '' }}
         run: curl -fsS -X POST "$DEPLOY_HOOK_URL"
 
       - name: Deployment hook setup hint
-        if: ${{ secrets.DEPLOY_HOOK_URL == '' }}
+        if: ${{ env.DEPLOY_HOOK_URL == '' }}
         run: |
           echo "::notice::Add your Node host's Deploy Hook URL as repository secret DEPLOY_HOOK_URL to auto-deploy on every push to main."
