@@ -10,4 +10,4 @@ node_modules/
 
 # WorkBuddy local app metadata
 .*.genie
-.workbuddy/applications.yaml
+.workbuddy/
