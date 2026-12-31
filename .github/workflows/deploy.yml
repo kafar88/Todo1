@@ -1,44 +1,45 @@
-name: Deploy Todo to GitHub Pages
+name: Verify and deploy Todo
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare site files
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke test server and SQLite API
         run: |
-          mkdir -p dist
-          cp index.html styles.css app.js manifest.json sw.js icon.svg icon-192.png icon-512.png dist/
+          PORT=8123 DATA_DIR="$(mktemp -d)" node server.js &
+          SERVER_PID=$!
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8123/api/health > /dev/null; then break; fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8123/api/health
+          curl -fsS http://127.0.0.1:8123/ > /dev/null
+          kill "$SERVER_PID"
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
+      - name: Trigger host auto-deploy
+        if: ${{ secrets.DEPLOY_HOOK_URL != '' }}
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$DEPLOY_HOOK_URL"
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Deployment hook setup hint
+        if: ${{ secrets.DEPLOY_HOOK_URL == '' }}
+        run: |
+          echo "::notice::Add your Node host's Deploy Hook URL as repository secret DEPLOY_HOOK_URL to auto-deploy on every push to main."

@@ -1,4 +1,4 @@
-const CACHE_NAME = "todo-app-v1";
+const CACHE_NAME = "todo-app-v2";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -14,10 +14,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Network-first so new features go live immediately after auto-deploy;
-// fall back to cache when offline.
+// API data lives in SQLite on the server and must never be cached.
+// App shell is network-first so new features appear right after auto-deploy,
+// with an offline cache fallback for the UI.
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  if (event.request.method !== "GET" || event.request.url.includes("/api/")) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

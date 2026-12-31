@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Todo" />
-  <meta name="description" content="A simple, fast todo list that works on your computer and phone." />
+  <meta name="description" content="A simple, fast todo list with due dates, backed by SQLite and shared across your devices." />
   <title>Todo</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -30,12 +30,24 @@
       </div>
     </header>
 
+    <div class="status-banner" id="status-banner" role="alert" hidden></div>
+
     <form class="composer" id="composer" autocomplete="off">
-      <label class="sr-only" for="new-todo">New task</label>
-      <input id="new-todo" name="todo" type="text" placeholder="Add a new task..." maxlength="300" required />
-      <button type="submit" class="add-btn" aria-label="Add task">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      </button>
+      <div class="composer-main">
+        <label class="sr-only" for="new-todo">New task</label>
+        <input id="new-todo" name="todo" type="text" placeholder="Add a new task..." maxlength="300" required />
+        <button type="submit" class="add-btn" aria-label="Add task">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      </div>
+      <div class="composer-meta">
+        <label for="new-due" class="due-label">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+          Due date
+        </label>
+        <input id="new-due" name="dueDate" type="date" class="date-input" />
+        <span class="hint">Optional</span>
+      </div>
     </form>
 
     <nav class="filters" aria-label="Filter tasks">

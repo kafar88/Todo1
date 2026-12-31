@@ -4,9 +4,14 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Dependencies and local SQLite database
+node_modules/
+data/
+*.sqlite
+*.sqlite.tmp
+
 # Local temp / logs
 *.log
-node_modules/
 
 # WorkBuddy local app metadata
 .*.genie

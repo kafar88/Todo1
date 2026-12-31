@@ -1,0 +1,16 @@
+{
+  "name": "todo-sqlite",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Responsive todo app with due dates and a shared SQLite backend",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "sql.js": "^1.13.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
