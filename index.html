@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#5b6ef5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Todo" />
+  <meta name="description" content="A simple, fast todo list that works on your computer and phone." />
+  <title>Todo</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-top">
+        <div>
+          <p class="eyebrow" id="today"></p>
+          <h1>My Todo</h1>
+        </div>
+        <div class="progress-badge" id="progress-badge" aria-live="polite">0 / 0</div>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </header>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="sr-only" for="new-todo">New task</label>
+      <input id="new-todo" name="todo" type="text" placeholder="Add a new task..." maxlength="300" required />
+      <button type="submit" class="add-btn" aria-label="Add task">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </form>
+
+    <nav class="filters" aria-label="Filter tasks">
+      <button class="filter-btn active" data-filter="all" type="button">All <span class="count" id="count-all">0</span></button>
+      <button class="filter-btn" data-filter="active" type="button">Active <span class="count" id="count-active">0</span></button>
+      <button class="filter-btn" data-filter="completed" type="button">Done <span class="count" id="count-completed">0</span></button>
+    </nav>
+
+    <main>
+      <ul class="todo-list" id="todo-list" aria-label="Tasks"></ul>
+      <div class="empty-state" id="empty-state" hidden>
+        <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="12" y="10" width="40" height="46" rx="6" />
+          <path d="M22 24h20M22 34h20M22 44h12" />
+        </svg>
+        <p id="empty-title">Nothing here yet</p>
+        <p class="empty-sub" id="empty-sub">Add your first task above to get started.</p>
+      </div>
+    </main>
+
+    <footer class="footer" id="footer" hidden>
+      <span id="footer-summary"></span>
+      <button type="button" class="text-btn" id="clear-completed">Clear completed</button>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
