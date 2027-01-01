@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Todo" />
-  <meta name="description" content="A simple, fast todo list with due dates, backed by SQLite and shared across your devices." />
-  <title>Todo</title>
+  <meta name="description" content="Full-featured todo app with subtasks, categories, accounts, links, photos, notes and account date-range queries, backed by SQLite." />
+  <title>My Todo</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -28,51 +28,222 @@
       <div class="progress-track" aria-hidden="true">
         <div class="progress-fill" id="progress-fill"></div>
       </div>
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button type="button" class="tab-btn active" id="tab-tasks" role="tab" aria-selected="true" aria-controls="view-tasks" data-view="tasks">Tasks</button>
+        <button type="button" class="tab-btn" id="tab-query" role="tab" aria-selected="false" aria-controls="view-query" data-view="query">Account Query</button>
+      </nav>
     </header>
 
     <div class="status-banner" id="status-banner" role="alert" hidden></div>
 
-    <form class="composer" id="composer" autocomplete="off">
-      <div class="composer-main">
-        <label class="sr-only" for="new-todo">New task</label>
-        <input id="new-todo" name="todo" type="text" placeholder="Add a new task..." maxlength="300" required />
-        <button type="submit" class="add-btn" aria-label="Add task">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    <!-- ===================== TASKS VIEW ===================== -->
+    <section id="view-tasks" role="tabpanel" aria-labelledby="tab-tasks" class="view">
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="composer-main">
+          <label class="sr-only" for="new-todo">New task</label>
+          <input id="new-todo" name="todo" type="text" placeholder="Add a new task..." maxlength="300" required />
+          <button type="submit" class="add-btn" aria-label="Add task">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button type="button" class="details-btn" id="open-full-add" title="Add with all fields">Details</button>
+        </div>
+        <div class="composer-meta">
+          <label for="new-due" class="due-label">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+            Due date
+          </label>
+          <input id="new-due" name="dueDate" type="date" class="date-input" />
+          <input id="new-account" name="account" type="text" class="mini-input" list="account-options" placeholder="Account (optional)" maxlength="120" />
+          <input id="new-category" name="category" type="text" class="mini-input" list="category-options" placeholder="Category (optional)" maxlength="80" />
+        </div>
+      </form>
+
+      <div class="toolbar">
+        <input type="search" id="search-input" class="search-input" placeholder="Search tasks, notes, accounts..." aria-label="Search tasks" />
+        <div class="toolbar-row">
+          <select id="filter-category" class="select-input" aria-label="Filter by category"><option value="">All categories</option></select>
+          <select id="filter-account" class="select-input" aria-label="Filter by account"><option value="">All accounts</option></select>
+          <select id="sort-select" class="select-input" aria-label="Sort tasks">
+            <option value="created">Newest</option>
+            <option value="due">Due date</option>
+            <option value="account">Account</option>
+            <option value="text">A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      <nav class="filters" aria-label="Filter tasks by status">
+        <button class="filter-btn active" data-filter="all" type="button">All <span class="count" id="count-all">0</span></button>
+        <button class="filter-btn" data-filter="active" type="button">Active <span class="count" id="count-active">0</span></button>
+        <button class="filter-btn" data-filter="completed" type="button">Done <span class="count" id="count-completed">0</span></button>
+      </nav>
+
+      <main>
+        <ul class="todo-list" id="todo-list" aria-label="Tasks"></ul>
+        <div class="empty-state" id="empty-state" hidden>
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="12" y="10" width="40" height="46" rx="6" />
+            <path d="M22 24h20M22 34h20M22 44h12" />
+          </svg>
+          <p id="empty-title">Nothing here yet</p>
+          <p class="empty-sub" id="empty-sub">Add your first task above to get started.</p>
+        </div>
+      </main>
+
+      <footer class="footer" id="footer" hidden>
+        <span id="footer-summary"></span>
+        <button type="button" class="text-btn" id="clear-completed">Clear completed</button>
+      </footer>
+    </section>
+
+    <!-- ===================== ACCOUNT QUERY VIEW ===================== -->
+    <section id="view-query" role="tabpanel" aria-labelledby="tab-query" class="view" hidden>
+      <div class="section-head">
+        <h2>Account Query</h2>
+        <p>Query tasks for an account between two dates. Dates use the due date by default; you can switch to creation date.</p>
+      </div>
+
+      <form class="query-form" id="query-form" autocomplete="off">
+        <div class="field-grid two">
+          <label class="field">
+            <span>From date</span>
+            <input type="date" id="q-from" class="date-input" required />
+          </label>
+          <label class="field">
+            <span>To date</span>
+            <input type="date" id="q-to" class="date-input" required />
+          </label>
+        </div>
+        <div class="field-grid two">
+          <label class="field">
+            <span>Account</span>
+            <select id="q-account" class="select-input"><option value="__all__">All accounts</option></select>
+          </label>
+          <label class="field">
+            <span>Date based on</span>
+            <select id="q-date-field" class="select-input">
+              <option value="dueDate">Due date</option>
+              <option value="createdAt">Created date</option>
+            </select>
+          </label>
+        </div>
+        <div class="query-actions">
+          <label class="checkbox-label"><input type="checkbox" id="q-undated" /> Include undated tasks</label>
+          <div class="query-buttons">
+            <button type="button" class="ghost-btn" id="q-reset">Reset</button>
+            <button type="submit" class="primary-btn">Run query</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="query-results" hidden>
+        <div class="stat-grid" id="stat-grid"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>By account</h3>
+            <button type="button" class="text-btn export-btn" id="export-csv">Export CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table class="report-table" id="report-table">
+              <thead>
+                <tr><th>Account</th><th>Tasks</th><th>Done</th><th>Active</th><th>Overdue</th><th>Subtasks</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Matching tasks <span id="query-count" class="muted-count"></span></h3></div>
+          <ul class="todo-list" id="query-list" aria-label="Query results"></ul>
+          <p class="no-results" id="query-empty" hidden>No tasks match this account and date range.</p>
+        </div>
+      </div>
+    </section>
+
+    <datalist id="category-options"></datalist>
+    <datalist id="account-options"></datalist>
+  </div>
+
+  <!-- ===================== FULL TASK EDITOR ===================== -->
+  <dialog id="editor-dialog" class="editor-dialog" aria-labelledby="editor-title">
+    <form id="editor-form" method="dialog" autocomplete="off">
+      <div class="dialog-head">
+        <h2 id="editor-title">Add task</h2>
+        <button type="button" class="icon-btn" id="editor-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
       </div>
-      <div class="composer-meta">
-        <label for="new-due" class="due-label">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
-          Due date
+
+      <div class="dialog-body">
+        <label class="field">
+          <span>Task <em>*</em></span>
+          <input type="text" id="ed-text" class="text-input" maxlength="300" required placeholder="What needs to be done?" />
         </label>
-        <input id="new-due" name="dueDate" type="date" class="date-input" />
-        <span class="hint">Optional</span>
+
+        <div class="field-grid two">
+          <label class="field">
+            <span>Due date</span>
+            <input type="date" id="ed-due" class="date-input" />
+          </label>
+          <label class="field checkbox-pad">
+            <span class="checkbox-label"><input type="checkbox" id="ed-done" /> Completed</span>
+          </label>
+        </div>
+
+        <div class="field-grid two">
+          <label class="field">
+            <span>Category</span>
+            <input type="text" id="ed-category" class="text-input" list="category-options" maxlength="80" placeholder="e.g. Work, Personal" />
+          </label>
+          <label class="field">
+            <span>Account</span>
+            <input type="text" id="ed-account" class="text-input" list="account-options" maxlength="120" placeholder="e.g. Acme Corp" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>URL</span>
+          <input type="url" id="ed-url" class="text-input" maxlength="500" placeholder="https://..." />
+        </label>
+
+        <div class="field">
+          <span>Subtasks</span>
+          <ul class="subtask-editor" id="ed-subtasks"></ul>
+          <div class="subtask-add">
+            <input type="text" id="ed-new-subtask" class="text-input" maxlength="200" placeholder="Add a subtask..." />
+            <button type="button" class="ghost-btn" id="ed-add-subtask">Add</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Photo</span>
+          <div class="photo-editor">
+            <div class="photo-preview" id="ed-photo-preview" hidden>
+              <img id="ed-photo-img" alt="Task photo preview" />
+              <button type="button" class="photo-remove" id="ed-remove-photo" aria-label="Remove photo">Remove</button>
+            </div>
+            <input type="file" id="ed-photo-file" accept="image/png,image/jpeg,image/webp,image/gif" />
+            <p class="field-hint">PNG, JPEG, WebP or GIF, up to 4 MB. Images are stored on the SQLite server.</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Notes</span>
+          <textarea id="ed-notes" class="textarea-input" rows="4" maxlength="5000" placeholder="Extra details, context, references..."></textarea>
+        </label>
+      </div>
+
+      <div class="dialog-foot">
+        <button type="button" class="text-btn danger-text" id="ed-delete" hidden>Delete task</button>
+        <div class="dialog-foot-right">
+          <button type="button" class="ghost-btn" id="ed-cancel">Cancel</button>
+          <button type="button" class="primary-btn" id="ed-save">Save task</button>
+        </div>
       </div>
     </form>
-
-    <nav class="filters" aria-label="Filter tasks">
-      <button class="filter-btn active" data-filter="all" type="button">All <span class="count" id="count-all">0</span></button>
-      <button class="filter-btn" data-filter="active" type="button">Active <span class="count" id="count-active">0</span></button>
-      <button class="filter-btn" data-filter="completed" type="button">Done <span class="count" id="count-completed">0</span></button>
-    </nav>
-
-    <main>
-      <ul class="todo-list" id="todo-list" aria-label="Tasks"></ul>
-      <div class="empty-state" id="empty-state" hidden>
-        <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="12" y="10" width="40" height="46" rx="6" />
-          <path d="M22 24h20M22 34h20M22 44h12" />
-        </svg>
-        <p id="empty-title">Nothing here yet</p>
-        <p class="empty-sub" id="empty-sub">Add your first task above to get started.</p>
-      </div>
-    </main>
-
-    <footer class="footer" id="footer" hidden>
-      <span id="footer-summary"></span>
-      <button type="button" class="text-btn" id="clear-completed">Clear completed</button>
-    </footer>
-  </div>
+  </dialog>
 
   <script src="./app.js" defer></script>
 </body>

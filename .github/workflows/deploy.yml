@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Smoke test server and SQLite API
+      - name: Smoke test server, SQLite API and account query
         run: |
           PORT=8123 DATA_DIR="$(mktemp -d)" node server.js &
           SERVER_PID=$!
@@ -32,7 +32,14 @@ jobs:
             sleep 0.5
           done
           curl -fsS http://127.0.0.1:8123/api/health
-          curl -fsS http://127.0.0.1:8123/ > /dev/null
+          curl -fsS http://127.0.0.1:8123/ | grep -q 'Account Query'
+          TID=$(curl -fsS -X POST http://127.0.0.1:8123/api/todos \
+            -H 'Content-Type: application/json' \
+            -d '{"text":"Smoke test","dueDate":"2027-01-15","category":"Work","account":"Acme","url":"https://example.com","notes":"note","subtasks":[{"text":"step 1","done":false}]}' \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).todo.id))")
+          curl -fsS "http://127.0.0.1:8123/api/query/accounts?from=2027-01-01&to=2027-01-31&account=Acme" | grep -q '"tasks":1'
+          curl -fsS -X PATCH "http://127.0.0.1:8123/api/todos/$TID" -H 'Content-Type: application/json' -d '{"done":true}' | grep -q '"done":true'
+          curl -fsS -X DELETE "http://127.0.0.1:8123/api/todos/$TID" > /dev/null
           kill "$SERVER_PID"
 
       - name: Trigger host auto-deploy

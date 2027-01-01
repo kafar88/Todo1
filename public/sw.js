@@ -1,4 +1,4 @@
-const CACHE_NAME = "todo-app-v2";
+const CACHE_NAME = "todo-app-v3";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {

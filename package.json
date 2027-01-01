@@ -1,8 +1,8 @@
 {
   "name": "todo-sqlite",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Responsive todo app with due dates and a shared SQLite backend",
+  "description": "Full-featured responsive todo app with subtasks, categories, accounts, URLs, photos, notes, due dates and account date-range queries, backed by SQLite",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
