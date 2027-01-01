@@ -1,8 +1,8 @@
 {
-  "name": "todo-sqlite",
-  "version": "3.0.0",
+  "name": "just-do-it",
+  "version": "4.0.0",
   "private": true,
-  "description": "Full-featured responsive todo app with subtasks, categories, accounts, URLs, photos, notes, due dates and account date-range queries, backed by SQLite",
+  "description": "Just-Do-It — full-featured responsive todo app with subtasks, categories, accounts, notes, voice input, summaries, archive and SQLite storage",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"

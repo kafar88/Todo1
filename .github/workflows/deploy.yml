@@ -1,4 +1,4 @@
-name: Verify and deploy Todo
+name: Verify and deploy Just-Do-It
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Smoke test server, SQLite API and account query
+      - name: Smoke test server, SQLite API, summary and account management
         run: |
           PORT=8123 DATA_DIR="$(mktemp -d)" node server.js &
           SERVER_PID=$!
@@ -32,14 +32,16 @@ jobs:
             sleep 0.5
           done
           curl -fsS http://127.0.0.1:8123/api/health
-          curl -fsS http://127.0.0.1:8123/ | grep -q 'Account Query'
+          curl -fsS http://127.0.0.1:8123/ | grep -q 'Just-Do-It'
+          ACC=$(curl -fsS -X POST http://127.0.0.1:8123/api/accounts -H 'Content-Type: application/json' -d '{"name":"SmokeCo"}' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).item.id))")
           TID=$(curl -fsS -X POST http://127.0.0.1:8123/api/todos \
             -H 'Content-Type: application/json' \
-            -d '{"text":"Smoke test","dueDate":"2027-01-15","category":"Work","account":"Acme","url":"https://example.com","notes":"note","subtasks":[{"text":"step 1","done":false}]}' \
+            -d '{"text":"Smoke test","dueDate":"2027-01-15","category":"Work","account":"SmokeCo","notes":"note","subtasks":[{"text":"step 1","done":false}]}' \
             | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).todo.id))")
-          curl -fsS "http://127.0.0.1:8123/api/query/accounts?from=2027-01-01&to=2027-01-31&account=Acme" | grep -q '"tasks":1'
-          curl -fsS -X PATCH "http://127.0.0.1:8123/api/todos/$TID" -H 'Content-Type: application/json' -d '{"done":true}' | grep -q '"done":true'
-          curl -fsS -X DELETE "http://127.0.0.1:8123/api/todos/$TID" > /dev/null
+          curl -fsS "http://127.0.0.1:8123/api/query/accounts?from=2027-01-01&to=2027-01-31&account=SmokeCo" | grep -q '"tasks":1'
+          curl -fsS "http://127.0.0.1:8123/api/summary?from=2027-01-01&to=2027-01-31" | grep -q '"tasks":1'
+          curl -fsS -X PATCH "http://127.0.0.1:8123/api/todos/$TID" -H 'Content-Type: application/json' -d '{"archived":true}' | grep -q '"archived":true'
+          curl -fsS -X DELETE "http://127.0.0.1:8123/api/accounts/$ACC" | grep -q '"deletedTodos":1'
           kill "$SERVER_PID"
 
       - name: Trigger host auto-deploy

@@ -1,15 +1,18 @@
-# My Todo
+# Just-Do-It
 
-A full-featured, responsive todo app with a **shared SQLite database** on a Node.js server. Works on PC and phone; both devices see the same list.
+A full-featured, colorful, responsive todo app backed by a **shared SQLite database** on Node.js. Works on PC and phone; both devices see the same list.
 
 ## Features
 
-- **Task fields:** task text, due date, subtasks (with individual checkboxes and progress), category, account, URL, photo upload, notes, and completed flag
-- **Quick add** (task + due date + category + account) and a **Details** dialog for all fields
-- **Search & filters:** free-text search across tasks/notes/accounts/subtasks, category filter, account filter, All / Active / Done status, sorting by newest / due date / account / A–Z
-- **Account Query view:** pick **From** and **To** dates plus an account (or all accounts), choose due date or creation date as the date basis, optionally include undated tasks; see summary stats, a per-account breakdown table, matching task cards, and **Export CSV**
-- Shared SQLite database (`data/todos.sqlite` + `data/uploads/` for photos) via REST API; the browser auto-refreshes every 15 seconds so PC and phone stay in sync
-- Installable PWA layout for phone home screen, responsive light/dark UI
+- **Task fields:** task, subtasks, category, account, URL, notes, due date, done, archived
+- **Quick add** with an **Add subtask** input directly below **Add task** (queue multiple subtasks), plus a **More fields** dialog where **Notes** sits directly below **Subtasks**
+- **Voice input (中文 / English):** microphone buttons for task, subtask and notes fields; switch language in the header (uses the browser's Web Speech API — Chrome/Edge/Safari on HTTPS or localhost)
+- **Upcoming by Category:** upcoming tasks grouped by colored category on the Tasks screen
+- **Account Query:** filter by account between two dates (due date or created date, optionally include undated), summary stats, per-account table, matching cards and CSV export
+- **Weekly / Monthly Summary:** Weekly Summary and Monthly Summary buttons with Previous / **Next Week** / **Next Month** navigation, stats, category and account breakdowns
+- **Manage Accounts & Categories:** add, rename (updates all tasks) and delete; **deleting an account also permanently deletes all of its tasks**, while deleting a category only clears the tag
+- **Archive or delete completed tasks:** archive from completed cards or "Archive done"; archived tasks can be restored or deleted permanently in the **Archived** tab
+- Search, category/account filters, sorting, live counts, progress bar, PWA home-screen install, light/dark theme
 
 ## Run locally
 
@@ -19,31 +22,33 @@ npm start
 # open http://localhost:3000
 ```
 
-The SQLite database is created automatically at `data/todos.sqlite` (photos in `data/uploads/`). Override the folder with the `DATA_DIR` env var; `PORT` sets the HTTP port. Older SQLite databases are migrated automatically on startup.
+Database: `data/todos.sqlite` (override folder with `DATA_DIR`, port with `PORT`). Legacy databases are migrated automatically, including removal of the old `photo` column.
 
 ## API
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/todos` | List all todos with subtasks |
-| POST | `/api/todos` | Create todo; accepts `text`, `dueDate`, `subtasks`, `category`, `account`, `url`, `photo`, `notes` |
-| PATCH | `/api/todos/:id` | Update any field (including `done` and `subtasks`) |
-| DELETE | `/api/todos/:id` | Delete todo, its subtasks and unused photo |
-| GET | `/api/query/accounts?from=YYYY-MM-DD&to=YYYY-MM-DD&account=...&dateField=dueDate\|createdAt&includeUndated=0\|1` | Query tasks in a date range; returns `totals`, `byAccount` breakdown and `todos` |
-| GET | `/api/meta` | Distinct categories and accounts |
+| GET | `/api/todos` / `/api/todos?archived=1` | List active or archived todos with subtasks |
+| POST | `/api/todos` | Create todo (`text`, `dueDate`, `subtasks`, `category`, `account`, `url`, `notes`) |
+| PATCH | `/api/todos/:id` | Update any field, including `done` and `archived` |
+| DELETE | `/api/todos/:id` | Delete todo and its subtasks |
+| GET | `/api/query/accounts?from=&to=&account=&dateField=&includeUndated=` | Account date-range query with totals and breakdown |
+| GET | `/api/summary?from=&to=` | Period summary with totals, by-category and by-account breakdown |
+| GET | `/api/meta` | Accounts, categories (with counts) and archived count |
+| GET / POST | `/api/accounts`, `/api/categories` | List / create named labels |
+| PATCH / DELETE | `/api/accounts/:id`, `/api/categories/:id` | Rename (updates todos) / delete (account delete cascades to its todos) |
 | GET | `/api/health` | Health check |
-| GET | `/uploads/:filename` | Serve uploaded photos |
 
-`photo` accepts an image data URL (`data:image/png|jpeg|webp|gif;base64,...`, max 4 MB) on POST/PATCH, or an existing filename. SQLite is provided by `sql.js` (SQLite compiled to WASM), which writes a real SQLite database file to disk with atomic saves and needs no native build tools.
+SQLite is provided by `sql.js` (SQLite compiled to WASM), writing a real SQLite database file with atomic saves and no native build tools.
 
 ## Auto-deploy
 
-GitHub Actions (`.github/workflows/deploy.yml`) runs on every push to `main`: installs dependencies, smoke-tests the server, API and account query, then POSTs to your host's deploy hook.
+GitHub Actions (`.github/workflows/deploy.yml`) verifies the server, API, summary and account management on every push to `main`, then POSTs to your host's deploy hook.
 
-Because SQLite needs a persistent server (GitHub Pages only hosts static files), connect a Node host once:
+Because SQLite needs a persistent server (GitHub Pages only hosts static files), connect a Node host with a persistent disk once:
 
-1. Create a web service on a Node host that supports a **persistent disk** (Render, Railway, Fly.io, or your own VPS).
+1. Create a web service on a Node host (Render, Railway, Fly.io, or your own VPS).
    - Start command: `npm start`
-   - Mount a persistent volume at `/app/data` and set `DATA_DIR=/app/data` so the SQLite file and uploaded photos survive deploys/restarts.
-2. Copy the host's **Deploy Hook URL** and save it as a GitHub repository secret named `DEPLOY_HOOK_URL` (Settings → Secrets and variables → Actions).
+   - Mount a persistent volume at `/app/data` and set `DATA_DIR=/app/data` so the SQLite file survives deploys/restarts.
+2. Save the host's **Deploy Hook URL** as the GitHub repository secret `DEPLOY_HOOK_URL`.
 3. From then on, `git push origin main` verifies and deploys automatically.
