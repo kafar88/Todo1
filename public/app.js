@@ -27,6 +27,7 @@
   const emptySubEl = $("empty-sub");
   const footerEl = $("footer");
   const footerSummaryEl = $("footer-summary");
+  const clearBtn = $("clear-completed");
   const progressFill = $("progress-fill");
   const progressBadge = $("progress-badge");
   const counts = { all: $("count-all"), active: $("count-active"), completed: $("count-completed") };
