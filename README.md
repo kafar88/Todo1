@@ -41,6 +41,23 @@ Database: `data/todos.sqlite` (override folder with `DATA_DIR`, port with `PORT`
 
 SQLite is provided by `sql.js` (SQLite compiled to WASM), writing a real SQLite database file with atomic saves and no native build tools.
 
+## Automatic bidirectional sync (hosted HTTPS ↔ local PC)
+
+`sync.js` keeps the hosted HTTPS instance (master) and this PC's local SQLite replica identical:
+
+- `npm run sync` — one sync cycle
+- `npm run sync:daemon` — sync every 20 seconds (interrupt with Ctrl+C)
+- On Windows, `start-sync.cmd` plus the Startup entry **Just-Do-It Sync** starts the local server (if not already running) and the sync daemon automatically on login.
+
+Sync protocol: `GET /api/sync` returns all todos, accounts, categories, tombstones and a `revision`; `POST /api/sync/apply` applies a merged snapshot when `expectedRevision` matches (otherwise returns 409 and retries next cycle). Conflicts use **last write wins** by `updatedAt` (ties go to the HTTPS master); deletions are propagated via tombstones so they never resurrect.
+
+**If the PC is shut down:** the phone/HTTPS app keeps working normally and accumulates changes on the master. When the PC powers on and you log in, the Startup entry launches the sync daemon, which immediately reads the master and catches up both sides automatically — no manual action needed.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/sync` | Full snapshot (revision, todos, accounts, categories, tombstones) |
+| POST | `/api/sync/apply` | Apply merged snapshot with `expectedRevision` check |
+
 ## Auto-deploy
 
 GitHub Actions (`.github/workflows/deploy.yml`) verifies the server, API, summary and account management on every push to `main`, then POSTs to your host's deploy hook.

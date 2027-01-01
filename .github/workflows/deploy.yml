@@ -23,8 +23,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Smoke test server, SQLite API, summary and account management
+      - name: Smoke test server, SQLite API, summary, account management and sync
         run: |
+          node --check sync.js
           PORT=8123 DATA_DIR="$(mktemp -d)" node server.js &
           SERVER_PID=$!
           for i in $(seq 1 20); do
@@ -42,6 +43,7 @@ jobs:
           curl -fsS "http://127.0.0.1:8123/api/summary?from=2027-01-01&to=2027-01-31" | grep -q '"tasks":1'
           curl -fsS -X PATCH "http://127.0.0.1:8123/api/todos/$TID" -H 'Content-Type: application/json' -d '{"archived":true}' | grep -q '"archived":true'
           curl -fsS -X DELETE "http://127.0.0.1:8123/api/accounts/$ACC" | grep -q '"deletedTodos":1'
+          curl -fsS http://127.0.0.1:8123/api/sync | grep -q '"revision"'
           kill "$SERVER_PID"
 
       - name: Trigger host auto-deploy

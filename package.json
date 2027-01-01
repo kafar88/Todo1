@@ -5,7 +5,9 @@
   "description": "Just-Do-It — full-featured responsive todo app with subtasks, categories, accounts, notes, voice input, summaries, archive and SQLite storage",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "sync": "node sync.js --once",
+    "sync:daemon": "node sync.js --daemon"
   },
   "dependencies": {
     "sql.js": "^1.13.0"

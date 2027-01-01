@@ -26,8 +26,19 @@ const MIME = {
 
 let db;
 
+function getRevision() {
+  const rows = all("SELECT value FROM sync_meta WHERE key = 'revision'");
+  return rows.length ? Number(rows[0].value) : 0;
+}
+
+function addTombstone(id, kind) {
+  run("INSERT OR REPLACE INTO sync_tombstones (id, kind, deleted_at) VALUES (?, ?, ?)", [id, kind, Date.now()]);
+}
+
 function persist() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  run("INSERT INTO sync_meta (key, value) VALUES ('revision', 1) " +
+      "ON CONFLICT(key) DO UPDATE SET value = value + 1");
   const tmp = DB_PATH + ".tmp";
   fs.writeFileSync(tmp, Buffer.from(db.export()));
   fs.renameSync(tmp, DB_PATH);
@@ -396,13 +407,17 @@ function handleNamedCollection(req, res, pathname, table, kind) {
           // Deleting an account also deletes all of its tasks (including archived ones).
           const ids = all("SELECT id FROM todos WHERE LOWER(account) = LOWER(?)", [oldName]).map((r) => r.id);
           deletedTodos = ids.length;
-          for (const tid of ids) run("DELETE FROM subtasks WHERE todo_id = ?", [tid]);
+          for (const tid of ids) {
+            run("DELETE FROM subtasks WHERE todo_id = ?", [tid]);
+            addTombstone(tid, "todo");
+          }
           run("DELETE FROM todos WHERE LOWER(account) = LOWER(?)", [oldName]);
         } else {
           // Deleting a category clears the tag from its tasks; tasks are kept.
           run("UPDATE todos SET category = '', updated_at = ? WHERE LOWER(category) = LOWER(?)", [Date.now(), oldName]);
         }
         run("DELETE FROM " + table + " WHERE id = ?", [id]);
+        addTombstone(id, kind);
         db.run("COMMIT");
       } catch (err) { db.run("ROLLBACK"); throw err; }
       persist();
@@ -410,6 +425,67 @@ function handleNamedCollection(req, res, pathname, table, kind) {
     }
   }
   return sendJson(res, 404, { error: "Not found" });
+}
+
+function getSyncState() {
+  return {
+    revision: getRevision(),
+    now: Date.now(),
+    todos: mapRows(all("SELECT * FROM todos")),
+    accounts: getNamedItems("accounts"),
+    categories: getNamedItems("categories"),
+    tombstones: all("SELECT id, kind, deleted_at FROM sync_tombstones"),
+  };
+}
+
+function applySyncSnapshot(body) {
+  const expected = Number(body.expectedRevision);
+  const current = getRevision();
+  if (!Number.isFinite(expected) || expected !== current) {
+    return { conflict: true, revision: current };
+  }
+  const todos = Array.isArray(body.todos) ? body.todos : [];
+  const accounts = Array.isArray(body.accounts) ? body.accounts : [];
+  const categories = Array.isArray(body.categories) ? body.categories : [];
+  const tombstones = Array.isArray(body.tombstones) ? body.tombstones : [];
+
+  db.run("BEGIN TRANSACTION");
+  try {
+    run("DELETE FROM subtasks");
+    run("DELETE FROM todos");
+    run("DELETE FROM accounts");
+    run("DELETE FROM categories");
+    run("DELETE FROM sync_tombstones");
+    const now = Date.now();
+    for (const a of accounts) {
+      run("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, ?)", [String(a.id), String(a.name), Number(a.created_at) || now]);
+    }
+    for (const c of categories) {
+      run("INSERT INTO categories (id, name, created_at) VALUES (?, ?, ?)", [String(c.id), String(c.name), Number(c.created_at) || now]);
+    }
+    for (const t of todos) {
+      const id = String(t.id);
+      const created = Number(t.createdAt) || now;
+      const updated = Number(t.updatedAt) || created;
+      run(
+        "INSERT INTO todos (id, text, done, archived, due_date, subtasks, category, account, url, notes, created_at, updated_at) " +
+        "VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)",
+        [id, String(t.text), t.done ? 1 : 0, t.archived ? 1 : 0, t.dueDate || null,
+         t.category || "", t.account || "", t.url || "", t.notes || "", created, updated]
+      );
+      (Array.isArray(t.subtasks) ? t.subtasks : []).forEach((s, idx) => {
+        run("INSERT INTO subtasks (id, todo_id, text, done, position) VALUES (?, ?, ?, ?, ?)",
+          [String(s.id || crypto.randomUUID()), id, String(s.text), s.done ? 1 : 0, idx]);
+      });
+    }
+    for (const tb of tombstones) {
+      run("INSERT OR REPLACE INTO sync_tombstones (id, kind, deleted_at) VALUES (?, ?, ?)",
+        [String(tb.id), String(tb.kind), Number(tb.deleted_at) || 0]);
+    }
+    db.run("COMMIT");
+  } catch (err) { db.run("ROLLBACK"); throw err; }
+  persist();
+  return { conflict: false, revision: getRevision() };
 }
 
 async function handleApi(req, res, pathname, url) {
@@ -424,6 +500,17 @@ async function handleApi(req, res, pathname, url) {
 
   if (pathname === "/api/health" && req.method === "GET") {
     return sendJson(res, 200, { ok: true, database: "sqlite", version: 4 });
+  }
+  if (pathname === "/api/sync" && req.method === "GET") {
+    return sendJson(res, 200, getSyncState());
+  }
+  if (pathname === "/api/sync/apply" && req.method === "POST") {
+    return (async () => {
+      const body = await readJson(req);
+      const result = applySyncSnapshot(body);
+      if (result.conflict) return sendJson(res, 409, { error: "Sync revision changed; retry", revision: result.revision });
+      return sendJson(res, 200, { ok: true, revision: result.revision });
+    })();
   }
   if (pathname === "/api/query/accounts" && req.method === "GET") {
     return sendJson(res, 200, handleAccountQuery(url));
@@ -530,6 +617,7 @@ async function handleApi(req, res, pathname, url) {
       try {
         run("DELETE FROM subtasks WHERE todo_id = ?", [id]);
         run("DELETE FROM todos WHERE id = ?", [id]);
+        addTombstone(id, "todo");
         db.run("COMMIT");
       } catch (err) { db.run("ROLLBACK"); throw err; }
       persist();
@@ -596,6 +684,8 @@ function migrate() {
   for (const r of all("SELECT DISTINCT category FROM todos WHERE category != ''")) {
     run("INSERT OR IGNORE INTO categories (id, name, created_at) VALUES (?, ?, ?)", [crypto.randomUUID(), r.category, now]);
   }
+  db.run("CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
+  db.run("CREATE TABLE IF NOT EXISTS sync_tombstones (id TEXT PRIMARY KEY, kind TEXT NOT NULL, deleted_at INTEGER NOT NULL)");
   db.run("CREATE INDEX IF NOT EXISTS idx_todos_due_date ON todos(due_date)");
   db.run("CREATE INDEX IF NOT EXISTS idx_todos_account ON todos(account)");
   db.run("CREATE INDEX IF NOT EXISTS idx_todos_archived ON todos(archived)");
